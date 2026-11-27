@@ -11,6 +11,6 @@ try{
         $attempts=db()->query("SELECT * FROM payment_attempts WHERE status IN ('initiated','pending','expired','cancelled','requires_review') ORDER BY id LIMIT 100")->fetchAll();
         foreach($attempts as $attempt){try{reconcile_payment_attempt($attempt);++$checked;}catch(Throwable $e){++$errors;error_log('Reconciliation needs review for attempt ID '.$attempt['id']);}}
     }
-    $cases=db()->query("SELECT id,appointment_id,attempt_id,reason_code,status,created_at FROM payment_reconciliation_cases WHERE status='open' ORDER BY id")->fetchAll();
+    $cases=db()->query("SELECT id,appointment_id,attempt_id,environment,reason_code,status,created_at FROM payment_reconciliation_cases WHERE status='open' ORDER BY id")->fetchAll();
     echo json_encode(['expired_holds'=>$expired,'provider_configured'=>payment_readiness()['ready'],'attempts_checked'=>$checked,'attempts_needing_review'=>$errors,'open_cases'=>$cases],JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR).PHP_EOL;
 }catch(Throwable $e){fwrite(STDERR,"Reconciliation could not complete. Check the configured database and server log.\n");exit(1);}

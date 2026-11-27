@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/money.php';
 
 function services(): array
 {
@@ -18,10 +19,13 @@ function service_rooms(int $serviceId): array
     $query->execute([$serviceId]);
     return $query->fetchAll();
 }
-function service_total(array $service, int $guests): int
+function service_total(array $service, int $guests): int|string
 {
     if ($guests < 1 || $guests > (int)$service['max_capacity']) throw new InvalidArgumentException('Guest count exceeds this service’s capacity.');
-    return (int)$service['base_price'] + max(0, $guests - (int)$service['base_capacity']) * (int)$service['extra_person_fee'];
+    $centavos = decimal_centavos($service['base_price'])
+        + max(0, $guests - (int)$service['base_capacity']) * decimal_centavos($service['extra_person_fee']);
+    // Retain whole-peso results for existing callers while preserving fractional prices.
+    return $centavos % 100 === 0 ? intdiv($centavos, 100) : decimal_amount($centavos);
 }
 function settings(): array
 {

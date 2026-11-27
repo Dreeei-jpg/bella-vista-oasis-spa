@@ -1,5 +1,7 @@
 # Phase 3 verification
 
+This is a historical Phase 3 report. Current extension results and limits are documented in [VERIFICATION-2026-11-17.md](VERIFICATION-2026-11-17.md); the numbers below have not been substituted for fresh execution.
+
 Verified on **5 November 2026**, using XAMPP PHP **8.2.12**, MariaDB **10.4.32**, and Apache **2.4.58** on Windows. Tests used separate `_test` databases and local Apache port 8093, without touching normal XAMPP customer databases.
 
 ## 295 automated application checks passed

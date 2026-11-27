@@ -1,6 +1,12 @@
 # Bella Vista Oasis Spa
 Working PHP/MySQL college-project prototype with Quiet Atlas branding, customer registration/login, health declarations, real availability, simulated checkout, appointment history, cancellation/rescheduling, and integrated administration.
 
+See the [InfinityFree deployment guide](docs/INFINITYFREE-DEPLOY.md) for the upload layout, private configuration and database options. Registration directs customers to sign in. Signing in opens their account dashboard or resumes a previously selected booking. Build a new upload bundle with `python tools/build-infinityfree.py --output var/bella-vista-infinityfree-auth-build`.
+
+Current feature verification and extension: [verified feature inventory](docs/FEATURE-VERIFICATION.md), [phased requirements](docs/IMPLEMENTATION-PHASES.md), and [17 November verification](docs/VERIFICATION-2026-11-17.md). External gateway integration is deferred at the user's direction; checkout remains simulated and provider checkout disabled. Migration 008 adds provider sandbox/live/unknown provenance while preserving existing records. Run the versioned migrator before using updated application files with an existing database.
+
+See the [authentication checklist and results](docs/AUTH-VALIDATION.md). **Forgot your password?** sends a single-use link to an eligible customer once Resend is configured. Administrators can also verify the account owner and share a private link from **Account & Security → Manage password recovery requests**. Links expire in 30 minutes. A completed reset signs out prior sessions. Migration 010 adds email delivery status to the existing recovery schema.
+
 Test checkout — No actual funds will be transferred. GCash, Maya and Card are available as test payment options. Checkout collects no payment credentials. Payment History identifies test transactions separately from verified provider records.
 
 ## Open the current installation
@@ -20,11 +26,13 @@ Manage real staff and their private schedules through **Administration → Thera
 Open PowerShell in the project folder:
 
 ```powershell
-cd C:\Users\USER\Downloads\Wellness
+cd C:\Users\USER\Downloads\bella-vista-oasis-spa-main\bella-vista-oasis-spa-main
 .\Start-Demo.ps1
 ```
 
 Keep the terminal open, then visit http://127.0.0.1:8088/. If that port already serves this application, use the running site rather than starting another copy. Ctrl+C stops the launcher-owned processes. The launcher can reuse the existing database only after checking that its data directory belongs to this workspace.
+
+If Windows blocks the unsigned local launcher, a process-only invocation is `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-Demo.ps1`; it does not change the machine's execution policy.
 
 The launcher uses installed XAMPP binaries, an isolated MySQL/MariaDB data directory at `var/mysql`, port 3307, and PHP port 8088. It imports a fresh schema or applies missing versioned migrations, validates the installation, and serves `public/` with `router.php`. It does not reset an existing database.
 
@@ -41,7 +49,7 @@ The public document root is required. Old `/public/` links redirect to the corre
 1. Install XAMPP with PHP 8+, Apache, MySQL/MariaDB, PDO MySQL, mbstring and sessions. PHP cURL is required for the included HTTP tests.
 2. Extract the ZIP into `C:\xampp\htdocs\bella-vista-spa`.
 3. Start Apache and MySQL in XAMPP Control Panel.
-4. Import `database/schema.sql` through phpMyAdmin **only for a fresh database**. It includes migrations 002, 003, 005, 006 and 007; do not import those again afterward.
+4. Import `database/schema.sql` through phpMyAdmin **only for a fresh database**. It includes the migrations through 010.
 5. Default XAMPP connection is `127.0.0.1:3306`, database `bella_vista_spa`, user `root`, empty local password. Copy `config/local.example.php` to ignored `config/local.php` only when overriding these settings.
 6. Open http://localhost/bella-vista-spa/public/ and register separate customer and administrator accounts.
 7. Promote the explicitly chosen administrator account using the CLI command below. Add real therapists/shifts, or use the clearly labelled development-only fixture setup below for a college demo installation.
@@ -59,7 +67,7 @@ Export/back up the database first. Replace application files while retaining pri
 
 The CLI follows local configuration and applies only unapplied migrations. Migration 007 adds administrator account security. Migration 005 adds the separate test payment ledger and settings. Phase 5.1 adds `database/migrations/006_therapist_preferences.sql`, which stores the optional customer preference and per-service therapist qualifications without changing existing assignments or transactions.
 
-Do not import the fresh schema over existing tables. MySQL DDL commits individually: inspect or restore a backup before retrying a partially applied migration. This computer's pre-upgrade backup is private at `var/phase53-before-migration.sql` and is excluded from the ZIP.
+Do not import the fresh schema over existing tables. MySQL DDL commits individually: inspect or restore a backup before retrying a partially applied migration. The current extension's pre-upgrade backup is private at `var/pre-extension-20261117.sql`; backups and runtime data are excluded from distribution.
 
 ## First administrator setup
 
@@ -120,7 +128,7 @@ Reports label all simulated amounts. Demo revenue uses transaction date; appoint
 
 The sun/moon button and the administrator Dark mode switch share a preference across the site. The first visit follows your device theme. Calendar blocks show short references, time, therapist and status. Open a block for the full reference and a copy button.
 
-**482 automated checks passed** for Phase 5.2. Browser verification covered a named therapist, a downpayment, matching customer and management records, and the desktop and mobile checkout layouts.
+Historical Phase 5.2 documentation reports **482 automated checks passed** and desktop/mobile browser verification. Those are previous results, not checks rerun for the current extension. Consult [the current verification report](docs/VERIFICATION-2026-11-17.md) for fresh results and limits.
 
 - `docs/PHASE-5.3.md` — account management, migration, instructions and test results
 - `docs/PHASE-5.2.md` — terminology changes, checkout, management views, test results and launch limits

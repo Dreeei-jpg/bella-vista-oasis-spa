@@ -1,5 +1,10 @@
 'use strict';
 
+// Revalidate protected pages restored by browser history after logout or a reset.
+window.addEventListener('pageshow', event => {
+  if (event.persisted && document.body?.dataset.authenticated === 'true') window.location.reload();
+});
+
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#main-nav');
 menuButton?.addEventListener('click', () => {
@@ -31,7 +36,8 @@ document.querySelectorAll('form[data-validate]').forEach(form => {
   const confirmation = form.querySelector('[name="password_confirmation"]');
   const validate = () => {
     if (confirmation) confirmation.setCustomValidity(confirmation.value !== password.value ? 'The passwords do not match.' : '');
-    if (password) password.setCustomValidity(new TextEncoder().encode(password.value).length > 72 ? 'This password exceeds the 72-byte limit. Please shorten it.' : '');
+    const maxBytes = Number(password?.dataset.maxBytes || 512);
+    if (password) password.setCustomValidity(new TextEncoder().encode(password.value).length > maxBytes ? `This password exceeds the ${maxBytes}-byte limit. Please shorten it.` : '');
   };
   form.addEventListener('input', validate);
   form.addEventListener('submit', event => {
@@ -45,7 +51,7 @@ document.querySelectorAll('.price-estimator').forEach(estimator => {
   const select = estimator.querySelector('select');
   const update = () => {
     const total = Number(estimator.dataset.base) + Math.max(0, Number(select.value) - Number(estimator.dataset.included)) * Number(estimator.dataset.extra);
-    estimator.querySelector('output').textContent = new Intl.NumberFormat('en-PH', {style:'currency', currency:'PHP', maximumFractionDigits:0}).format(total);
+    estimator.querySelector('output').textContent = new Intl.NumberFormat('en-PH', {style:'currency', currency:'PHP', minimumFractionDigits:0, maximumFractionDigits:2}).format(total);
   };
   select.addEventListener('change', update);
   update();

@@ -2,6 +2,12 @@
 
 ## Delivery state
 
+**17 November 2026 scope update:** the user requested the existing simulated checkout only, retained its current policies and deferred any external gateway. Real checkout remains disabled. No provider documentation has been selected or claimed reviewed, and no authentic sandbox/live transaction has been tested. See [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md) and [future implementation requirements](IMPLEMENTATION-PHASES.md).
+
+Migration 008 records `environment` on provider attempts, transactions, webhook events and reconciliation cases. Values are `sandbox`, `live` or `legacy_unknown`; old rows retain the latter without guessing. Uniqueness includes environment. `PaymentObservation` now includes environment and an adapter must derive it from documented authenticated provider evidence; missing/mismatched environments fail closed. The current single configured environment cannot reconcile attempts from a different environment. Retain original credentials and implement explicit routing before supporting both concurrently. Simulated payments remain separate in `demo_payments`; provider sandbox records are not simulated-ledger entries.
+
+Customer/admin provider histories show provenance. Financial reports display live receipts, provider sandbox receipts and historical unknown receipts separately. These are gross allocated receipt figures, not profit or net settlement. No real refund implementation or financial-policy approval is implied.
+
 **No provider, credentials, official provider documentation, or approved hold duration have been supplied.** The registry is empty and real checkout is disabled. There is no fake/sandbox-success adapter. The payment page and POST handler both enforce this boundary. A real selected-provider integration is still required; entering an API key alone does not enable a working gateway.
 
 The supplied PHP code provides persistent attempts/transactions, exact amount proposals, idempotency, temporary-hold rules, result states, a signature-authentication interface, server verification orchestration, replay recording and reconciliation cases. Its live provider-dependent behavior is unverified until the official adapter is implemented and tested.

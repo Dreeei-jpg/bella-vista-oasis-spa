@@ -115,6 +115,7 @@ $events = recent_admin_security_events();
 
 <section id="account-activity">
     <h2>Account Security</h2>
+    <p><a class="text-link" href="<?= e(url('/admin/recovery.php')) ?>">Manage password recovery requests ↗</a></p>
     <p>Your current password is required for account changes. Changing your email or password signs out your other sessions.</p>
     <h3>Recent security activity</h3>
     <?php if (!$events): ?><p>No account changes have been recorded yet.</p><?php else: ?>

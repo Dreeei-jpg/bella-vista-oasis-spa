@@ -25,12 +25,25 @@ function verify_csrf(): void
 }
 function post_string(string $key): string { return is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : ''; }
 function money(int|string $amount): string { return preg_replace('/\.00$/', '', peso_amount(decimal_centavos($amount))); }
-function form_errors(array $errors): void
+function form_errors(array $errors, array $fieldErrors = []): void
 {
-    if (!$errors) return;
+    if (!$errors && !$fieldErrors) return;
     echo '<div class="notice error" role="alert" tabindex="-1"><strong>Please check the following:</strong><ul>';
     foreach ($errors as $error) echo '<li>' . e($error) . '</li>';
+    foreach ($fieldErrors as $field=>$error) echo '<li><a href="#'.e($field).'">'.e($error).'</a></li>';
     echo '</ul></div>';
+}
+
+function field_error_attributes(string $id, array $errors, string $help = ''): string
+{
+    $invalid = isset($errors[$id]);
+    $describedBy = trim($help.($invalid ? ' '.$id.'-error' : ''));
+    return ($invalid ? ' aria-invalid="true"' : '').($describedBy !== '' ? ' aria-describedby="'.e($describedBy).'"' : '');
+}
+
+function field_error(string $id, array $errors): void
+{
+    if (isset($errors[$id])) echo '<small class="field-error" id="'.e($id).'-error">'.e($errors[$id]).'</small>';
 }
 function appointment_status_label(string $status): string
 {

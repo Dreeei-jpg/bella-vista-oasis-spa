@@ -53,10 +53,14 @@ try{
     repair_check($created['status']===303 && $userId!==null,'Registration persists in the actual MySQL database');
     repair_check(password_verify($password,$user['password_hash']) && $user['password_hash']!==$password,'Registration stores a secure password hash');
     repair_check(str_contains(strtolower($created['headers']),'httponly') && str_contains(strtolower($created['headers']),'samesite=lax'),'Authentication uses protected session cookies');
-    repair_check(redirect_path($created)==='/booking.php','Registration resumes the requested booking');
+    repair_check(redirect_path($created)==='/auth/login.php','Registration redirects to sign in');
+    $registrationNotice=web_call('/auth/login.php');
+    repair_check(str_contains($registrationNotice['body'],'Your account is ready.'),'Registration success is visible on sign in');
+    $firstSignIn=web_call('/auth/login.php',['csrf'=>hidden_value($registrationNotice,'csrf'),'email'=>$email,'password'=>$password]);
+    repair_check(redirect_path($firstSignIn)==='/booking.php','Sign in resumes the requested booking');
     $health=final_get('/booking.php');
     repair_check(str_contains($health['body'],'name="pregnancy"') && !str_contains($health['body'],'id="availability-form"'),'Health declaration is required before treatment controls');
-    repair_check(str_contains($health['body'],'Your account is ready.'),'Registration displays a real success message');
+    repair_check($health['status']===200,'Health declaration opens after sign in');
     repair_check(web_call('/api/availability.php')['status']===409,'Availability API also enforces the health gate');
     repair_check(web_call('/customer/health.php',['csrf'=>hidden_value($health,'csrf')])['status']===422,'Incomplete health answers are rejected on the server');
     repair_check(web_call('/customer/health.php',['csrf'=>'invalid'])['status']===403,'Invalid form CSRF tokens are rejected');

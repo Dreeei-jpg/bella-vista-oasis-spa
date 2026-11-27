@@ -1,5 +1,7 @@
 # Architecture and database notes
 
+Current scope and extension notes (17 November 2026): [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md) supersedes older delivery-state descriptions below. Default bookings use the separate simulated-checkout flow, while the confirmed/unpaid branch is retained. Migration 008 adds durable provider environment provenance; historical rows remain unknown, and no adapter or external payment verification has been delivered. Optional and future requirements are separated in [IMPLEMENTATION-PHASES.md](IMPLEMENTATION-PHASES.md).
+
 Public PHP entry points load `app/bootstrap.php`, which configures strict cookie-only sessions, security headers, shared modules and generic exception handling. Public pages use reusable header/footer components. `e()` escapes user and database text, including medical notes. PDO uses prepared statements for all external values.
 
 Authentication stores a user ID in the session and rereads the account's current role on protected requests. Login rotates session ID and CSRF token; inactivity expires after 30 minutes. Cookies are HttpOnly, SameSite=Lax, and Secure on HTTPS. Logout is POST-only with CSRF. Passwords use PHP's password hashing/verification functions. Emails are lowercased and have a case-insensitive unique constraint. A persistent email/IP login-attempt limit protects sign-in.

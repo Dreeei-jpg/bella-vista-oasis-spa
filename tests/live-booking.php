@@ -40,6 +40,8 @@ try {
     $form=live_call('/auth/register.php');$r=live_call('/auth/register.php',['csrf'=>live_hidden($form,'csrf'),'full_name'=>'Temporary Availability QA','email'=>$email,'password'=>$password,'password_confirmation'=>$password,'terms'=>'1']);
     $q=$pdo->prepare('SELECT id FROM users WHERE email=?');$q->execute([$email]);$userId=(int)$q->fetchColumn();
     live_check($r['status']===303 && $userId>0,'Temporary customer registration persists on the actual installation');
+    $login=live_call('/auth/login.php');
+    live_check(live_call('/auth/login.php',['csrf'=>live_hidden($login,'csrf'),'email'=>$email,'password'=>$password])['status']===303,'New customer signs in after registration');
     $form=live_call('/customer/health.php');$health=array_fill_keys(array_keys(HEALTH_QUESTIONS),'no');$health+=['notes'=>'Disposable availability QA only. No real medical information.','consent'=>'1','csrf'=>live_hidden($form,'csrf')];
     live_check(live_call('/customer/health.php',$health)['status']===303,'Health declaration saves through the actual customer handler');
     $api=live_call('/api/availability.php?'.http_build_query($criteria));$matrix=json_decode($api['body'],true,512,JSON_THROW_ON_ERROR);

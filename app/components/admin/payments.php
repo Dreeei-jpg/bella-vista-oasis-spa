@@ -22,14 +22,14 @@ $query = db()->prepare("SELECT * FROM (
         CASE WHEN LEFT(d.transaction_reference,5)='DEMO-' THEN CONCAT('TEST-',SUBSTRING(d.transaction_reference,6)) ELSE d.transaction_reference END AS transaction_reference,
         d.transaction_reference AS original_reference,d.method,d.payment_option AS payment_type,
         d.total_centavos,d.amount_centavos,d.remaining_centavos,'PHP' AS currency,d.status,a.booking_reference,
-        u.full_name AS customer_name,COALESCE(a.service_name_snapshot,s.name) AS service_name
+        u.full_name AS customer_name,COALESCE(a.service_name_snapshot,s.name) AS service_name,'simulated' AS environment
     FROM demo_payments d JOIN appointments a ON a.id=d.appointment_id
     JOIN users u ON u.id=d.user_id JOIN services s ON s.id=a.service_id WHERE d.is_demo=1
     UNION ALL
     SELECT 'verified',p.id,p.verified_at,p.provider_reference,p.provider_reference,p.provider,p.payment_type,
         ROUND(a.total_amount*100),ROUND(p.amount*100),NULL,p.currency,
         CASE WHEN p.allocation_status='review' THEN 'allocation review' ELSE p.status END,a.booking_reference,
-        u.full_name,COALESCE(a.service_name_snapshot,s.name)
+        u.full_name,COALESCE(a.service_name_snapshot,s.name),p.environment
     FROM payments p JOIN appointments a ON a.id=p.appointment_id
     JOIN users u ON u.id=a.user_id JOIN services s ON s.id=a.service_id
     WHERE p.status='verified' AND p.verified_at IS NOT NULL
@@ -57,7 +57,7 @@ $payments = $query->fetchAll();
             <td><?= isset($payment['remaining_centavos']) ? peso_amount((int)$payment['remaining_centavos']) : '—' ?></td>
             <td class="transaction-reference"><?= e($payment['transaction_reference'] ?: '—') ?></td>
             <td><?= e(local_time($payment['recorded_at'])->format('M j, Y · g:i A')) ?></td>
-            <td><?= e(ucfirst($payment['status'])) ?><small><?= $payment['record_mode']==='test' ? 'Test Mode' : 'Verified ledger' ?></small></td>
+            <td><?= e(ucfirst($payment['status'])) ?><small><?= $payment['record_mode']==='test' ? 'Test Mode' : e(payment_environment_label($payment['environment'])) ?></small></td>
         </tr>
     <?php endforeach; ?></tbody>
 </table></div>

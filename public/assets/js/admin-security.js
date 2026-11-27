@@ -9,7 +9,7 @@ if (invitationLink) {
   copyInvitation.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(invitationLink.value);
-      feedback.textContent = 'Invitation link copied.';
+      feedback.textContent = `${copyInvitation.dataset.linkLabel || 'Invitation link'} copied.`;
     } catch {
       invitationLink.select();
       feedback.textContent = 'Link selected. Use your device’s Copy command.';

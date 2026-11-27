@@ -15,7 +15,9 @@ if ($view === 'overview') $counts = array_count_values(array_column(admin_room_s
 <div class="admin-metrics">
     <article><p>Test Amount Recorded</p><strong><?= peso_amount($daily['demo_revenue']) ?></strong></article>
     <article><p>Outstanding Test Balance</p><strong><?= peso_amount($daily['demo_outstanding']) ?></strong></article>
-    <article><p>Verified Provider Receipts (PHP)</p><strong><?= peso_amount($daily['verified_receipts']) ?></strong></article>
+    <article><p>Live Provider Receipts (PHP)</p><strong><?= peso_amount($daily['provider_receipts']['live']) ?></strong></article>
+    <article><p>Provider Sandbox Receipts (PHP)</p><strong><?= peso_amount($daily['provider_receipts']['sandbox']) ?></strong></article>
+    <article><p>Historical Receipts · Environment Unknown (PHP)</p><strong><?= peso_amount($daily['provider_receipts']['legacy_unknown']) ?></strong></article>
 </div>
 <p class="small-note">Recorded amounts use the payment date. Outstanding test balances use the appointment date and exclude cancelled or expired reservations and incomplete checkouts. Verified provider receipts exclude refunds and payments under review.</p>
 <a class="text-link" href="<?= e(url('/admin/payments.php?date='.$date)) ?>">View payment history for this date ↗</a>

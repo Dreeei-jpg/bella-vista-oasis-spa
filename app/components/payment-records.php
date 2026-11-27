@@ -30,7 +30,7 @@ $testRecords = customer_demo_payments((int)$user['id'], $demoAppointmentId ?? nu
             <tr>
                 <td><?= e(local_time($payment['created_at'])->format('M j, Y · g:i A')) ?><small class="booking-reference"><?= e($payment['booking_reference']) ?></small></td>
                 <td><?= $payment['currency']==='PHP'?peso_amount((int)$payment['amount_centavos']):e($payment['currency'].' '.decimal_amount((int)$payment['amount_centavos'])) ?><small><?= e(ucfirst($payment['payment_type'])) ?> · <?= e($payment['record_kind']) ?></small></td>
-                <td class="transaction-reference"><?= e($payment['provider_reference'] ?: '—') ?></td>
+                <td class="transaction-reference"><?= e($payment['provider_reference'] ?: '—') ?><small><?= e(payment_environment_label($payment['environment'] ?? null)) ?></small></td>
                 <td><?= e(ucfirst(str_replace('_',' ',$payment['status']))) ?><?= $payment['allocation_status']==='review'?' · allocation review':'' ?></td>
                 <td><?= $payment['verified_at']?e(local_time($payment['verified_at'])->format('M j, Y · g:i A')):'—' ?></td>
             </tr>

@@ -420,3 +420,91 @@ CREATE TABLE admin_security_events (
 
 INSERT INTO schema_migrations (version) VALUES ('007_admin_account_security');
 
+
+USE bella_vista_spa;
+
+-- Preserve historical records without guessing whether they used real or test funds.
+ALTER TABLE payment_attempts
+    ADD environment ENUM('legacy_unknown','sandbox','live') NOT NULL DEFAULT 'legacy_unknown',
+    DROP INDEX uq_attempt_provider,
+    ADD UNIQUE KEY uq_attempt_provider (provider,environment,provider_attempt_reference);
+ALTER TABLE payments
+    ADD environment ENUM('legacy_unknown','sandbox','live') NOT NULL DEFAULT 'legacy_unknown',
+    DROP INDEX uq_provider_payment,
+    ADD UNIQUE KEY uq_provider_payment (provider,environment,provider_reference);
+ALTER TABLE payment_webhook_events
+    ADD environment ENUM('legacy_unknown','sandbox','live') NOT NULL DEFAULT 'legacy_unknown',
+    DROP INDEX uq_webhook_event,
+    ADD UNIQUE KEY uq_webhook_event (provider,environment,provider_event_id);
+ALTER TABLE payment_reconciliation_cases
+    ADD environment ENUM('legacy_unknown','sandbox','live') NOT NULL DEFAULT 'legacy_unknown';
+
+INSERT INTO schema_migrations (version) VALUES ('008_payment_provenance');
+
+USE bella_vista_spa;
+
+CREATE TABLE password_recovery_requests (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    session_version BIGINT UNSIGNED NOT NULL,
+    email_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    status ENUM('pending','issued','completed','closed') NOT NULL DEFAULT 'pending',
+    handled_by BIGINT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (handled_by) REFERENCES users(id),
+    INDEX ix_recovery_queue (status,created_at),
+    INDEX ix_recovery_user (user_id,status)
+) ENGINE=InnoDB;
+
+CREATE TABLE password_reset_tokens (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    request_id BIGINT UNSIGNED NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    session_version BIGINT UNSIGNED NOT NULL,
+    email_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME NULL,
+    revoked_at DATETIME NULL,
+    created_by BIGINT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (request_id) REFERENCES password_recovery_requests(id),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (created_by) REFERENCES users(id),
+    UNIQUE KEY uq_password_reset_hash (token_hash),
+    INDEX ix_password_reset_user (user_id,expires_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE password_recovery_attempts (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    action ENUM('request','consume') NOT NULL,
+    email_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    ip_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX ix_recovery_ip (action,ip_hash,attempted_at),
+    INDEX ix_recovery_email (action,email_hash,attempted_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE password_recovery_events (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    request_id BIGINT UNSIGNED NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    actor_user_id BIGINT UNSIGNED NULL,
+    event_type ENUM('requested','link_issued','link_revoked','password_reset') NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (request_id) REFERENCES password_recovery_requests(id),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (actor_user_id) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+INSERT INTO schema_migrations (version) VALUES ('009_password_recovery');
+
+USE bella_vista_spa;
+
+ALTER TABLE password_reset_tokens
+    MODIFY created_by BIGINT UNSIGNED NULL,
+    ADD delivery_status ENUM('manual','sending','accepted','failed','uncertain') NOT NULL DEFAULT 'manual';
+
+INSERT INTO schema_migrations (version) VALUES ('010_recovery_email');

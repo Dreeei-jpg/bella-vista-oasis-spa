@@ -9,7 +9,7 @@ try {
     $lock = $pdo->query("SELECT GET_LOCK('bella_vista_phase2_migration', 10)")->fetchColumn();
     if ((int)$lock !== 1) throw new RuntimeException('Another migration is running. Try again later.');
     try {
-        foreach (['002_booking_engine','003_customer_management','005_demo_admin','006_therapist_preferences','007_admin_account_security'] as $version) {
+        foreach (['002_booking_engine','003_customer_management','005_demo_admin','006_therapist_preferences','007_admin_account_security','008_payment_provenance','009_password_recovery','010_recovery_email'] as $version) {
         $query = $pdo->prepare('SELECT COUNT(*) FROM schema_migrations WHERE version = ?');
         $query->execute([$version]);
         if ((int)$query->fetchColumn() === 1) {

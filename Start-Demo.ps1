@@ -44,9 +44,18 @@ try {
     $databaseProcess = Start-Process -FilePath $daemonPath -ArgumentList @("--defaults-file=`"$configurationPath`"", "--port=$DatabasePort", '--bind-address=127.0.0.1', '--console') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runtimePath 'demo-db-output.log') -RedirectStandardError (Join-Path $runtimePath 'demo-db-error.log')
     }
     $ready = $false
-    for ($attempt=0; $attempt -lt 20; $attempt++) {
-        & $adminPath --host=127.0.0.1 "--port=$DatabasePort" --user=root --connect-timeout=1 ping 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+    for ($attempt=0; $attempt -lt 60; $attempt++) {
+        # A refused connection is expected while MariaDB recovers and starts.
+        # Windows PowerShell turns native stderr into an error with Stop enabled.
+        $probePreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $adminPath --host=127.0.0.1 "--port=$DatabasePort" --user=root --connect-timeout=1 ping 2>$null | Out-Null
+            $probeExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $probePreference
+        }
+        if ($probeExit -eq 0) { $ready = $true; break }
         if ($databaseProcess -and $databaseProcess.HasExited) { break }
         Start-Sleep -Milliseconds 250
     }

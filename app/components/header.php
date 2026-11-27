@@ -24,7 +24,7 @@ $adminNavigation=$signedIn&&($_SESSION['user_role']??'')==='admin';
 </script>
     <?php foreach ($pageScripts ?? [] as $script): ?><script src="<?= e(url($script)) ?>" defer></script><?php endforeach; ?>
 </head>
-<body>
+<body data-authenticated="<?= $signedIn ? 'true' : 'false' ?>">
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
     <a class="brand" href="<?= e(url('/')) ?>" aria-label="Bella Vista Oasis Spa, home">

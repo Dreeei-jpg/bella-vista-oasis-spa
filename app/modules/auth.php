@@ -34,9 +34,14 @@ function require_role(string $role, ?string $destination = null): array
 }
 function sign_in(int $id, string $role='customer', int $version=1): void
 {
-    $intent = array_intersect_key($_SESSION, array_flip(['after_login','booking_service_id']));
+    $intent = booking_sign_in_intent();
     session_regenerate_id(true);
     $_SESSION = $intent + ['user_id'=>$id, 'user_role'=>$role, 'session_version'=>$version, 'last_activity'=>time(), 'csrf'=>bin2hex(random_bytes(32))];
+}
+
+function booking_sign_in_intent(): array
+{
+    return array_intersect_key($_SESSION, ['after_login'=>true,'booking_service_id'=>true]);
 }
 
 function normalize_account_email(string $email): string
@@ -57,14 +62,36 @@ function authentication_destination(string $role): string
     if ($role === 'admin') return '/admin/index.php';
     return $next === 'booking' ? '/booking.php' : '/customer/dashboard.php';
 }
+function validate_customer_password(#[SensitiveParameter] string $password,#[SensitiveParameter] string $confirmation): array
+{
+    $errors=[];
+    if (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0") || !mb_check_encoding($password, 'UTF-8')) $errors['password'] = 'Use a password between 12 and 72 bytes (usually 12–72 characters), without null characters.';
+    if ($confirmation === '') $errors['password_confirmation'] = 'Confirm your password.';
+    elseif ($password !== $confirmation) $errors['password_confirmation'] = 'The passwords do not match.';
+    return $errors;
+}
 function validate_registration(array $data): array
 {
     $errors = [];
-    if (mb_strlen($data['full_name']) < 2 || mb_strlen($data['full_name']) > 100) $errors[] = 'Enter your full name using 2–100 characters.';
-    if (strlen($data['email']) > 254 || !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
-    if ($data['phone'] !== '' && !preg_match('/^\+?[0-9 ()-]{7,25}$/D', $data['phone'])) $errors[] = 'Enter a valid phone number, or leave it blank.';
-    if (strlen($data['password']) < 12 || strlen($data['password']) > 72) $errors[] = 'Use a password between 12 and 72 bytes (usually 12–72 characters).';
-    if ($data['password'] !== $data['password_confirmation']) $errors[] = 'The passwords do not match.';
-    if ($data['terms'] !== '1') $errors[] = 'Please accept the terms and conditions.';
+    if (mb_strlen($data['full_name']) < 2 || mb_strlen($data['full_name']) > 100) $errors['full_name'] = 'Enter your full name using 2–100 characters.';
+    if (strlen($data['email']) > 254 || !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) $errors['email'] = 'Enter a valid email address.';
+    if ($data['phone'] !== '' && !preg_match('/^\+?[0-9 ()-]{7,25}$/D', $data['phone'])) $errors['phone'] = 'Enter a valid phone number, or leave it blank.';
+    $errors=array_merge($errors,validate_customer_password($data['password'],$data['password_confirmation']));
+    if ($data['terms'] !== '1') $errors['terms'] = 'Please accept the terms and conditions.';
     return $errors;
+}
+
+function auth_timed(array &$timings, string $phase, callable $work): mixed
+{
+    $start = hrtime(true);
+    try { return $work(); }
+    finally { $timings[$phase] = round((hrtime(true)-$start)/1e6, 2); }
+}
+
+function record_auth_timing(string $operation, array $timings): void
+{
+    global $config;
+    if (($config['auth_timing_log'] ?? false) === true) {
+        error_log('Bella Vista auth timing '.$operation.' (ms) '.json_encode($timings, JSON_THROW_ON_ERROR));
+    }
 }

@@ -1,11 +1,17 @@
-# Phase 1/2 regression and Phase 3 test checklist
+# Current regression checklist and retained legacy scenarios
+
+The [current authentication checklist](AUTH-VALIDATION.md) covers Full name, the `users.password_hash` column, automated and administrator-assisted recovery, and the OLD and NEW password tests. Recovery requests use the same public acknowledgment for known and unknown emails.
+
+Current code status is recorded in [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md); fresh results are in [VERIFICATION-2026-11-17.md](VERIFICATION-2026-11-17.md). An unchecked item here is a scenario to execute, not proof the feature is missing. Historical checked items elsewhere are not new passes. No external feature-gap report was available.
+
+The default customer flow uses simulated checkout: booking creates an `awaiting_payment` hold and the saved simulated receipt confirms it. The retained unpaid branch is tested explicitly with simulated checkout disabled in the isolated database. External provider checkout remains disabled and is deferred at the user's direction. Keep the existing simulated 30% downpayment, 15-minute hold and six-hour notice rules.
 
 Use a separate development database and disposable test data. No real appointment should be changed during verification.
 
 ## Setup and demonstration
 
 - [ ] Fresh install: import `database/schema.sql`; confirm three services, seven rooms, no invented users/therapists/appointments/payments.
-- [ ] Upgrade: back up a Phase 1 database, apply migration 002 once, confirm existing accounts and records remain. Running the CLI migrator again should report already on Phase 2.
+- [ ] Upgrade: back up first, apply only unapplied migrations through 008 with `tools/migrate.php`, compare original records and rerun to confirm every migration is already applied. Do not reimport the fresh schema.
 - [ ] Register an administrator account, promote it with `tools/make-admin.php`, and register a separate customer account.
 - [ ] As administrator, add actual staff and a published Available shift for the test date, e.g. 13:00–21:00.
 - [ ] Before shifts are published, customer time slots must remain unavailable.
@@ -19,7 +25,7 @@ Use a separate development database and disposable test data. No real appointmen
 - [ ] Save a declaration, then choose Single, Couples, and Family services; only matching rooms should be selectable.
 - [ ] Single: ₱800 / 60 minutes / 1 person. Couples: ₱1,800 / 60 minutes / maximum 2. Family: ₱4,000 / 90 minutes / up to four included, six maximum.
 - [ ] Family five guests = ₱4,750; six = ₱5,500. Editing browser price/payment fields must not change the stored total or unpaid status.
-- [ ] Choose future date and time, accept terms, confirm, and see persisted reference, room, guest count, assigned therapist, price, and confirmed/unpaid statuses.
+- [ ] Default flow: choose future date/time, accept terms and see a persisted reference, room, guests, therapist, authoritative price and temporary payment hold; completing simulated full/downpayment confirms it. Separately test the retained confirmed/unpaid branch with simulated checkout disabled.
 - [ ] The declaration and consent appear in that customer's private booking details; another customer receives 404 for the same reference.
 - [ ] Refresh/resubmit a successful POST: it must return the same booking rather than create a duplicate.
 - [ ] Dashboard shows the saved upcoming record and details link. A past record appears in history.
@@ -51,7 +57,7 @@ Use a separate development database and disposable test data. No real appointmen
 
 ## Automated checks
 
-Use a fresh **separate database ending in `_test`** and a local Apache instance connected to that same database. For example, import the fresh schema into `bella_vista_spa_phase2_test` after changing the creation/USE database name in a copy of the SQL. Do not import it over a customer database. Configure the PHP web server and CLI with the same DB_NAME and connection settings; `config/local.php` takes precedence over environment variables.
+Use a fresh **separate database ending in `_test`** and its own local PHP/Apache server connected to that same database. Work from an isolated source copy with its own private `config/local.php`; environment variables alone cannot override the current workspace's private configuration. Replace every CREATE DATABASE/USE target in a schema copy and verify the resulting SQL contains no target for `bella_vista_spa`. Never import over a customer database. The commands below are historical examples and are safe only after those isolation checks.
 
 ```powershell
 $env:DB_NAME='bella_vista_spa_phase2_test'
@@ -75,7 +81,7 @@ Replace the URL/port with your actual local test server. `booking.php` runs real
 - [ ] Invalid room/staff/cleaning replacement leaves the original allocation unchanged.
 - [ ] Two independent rescheduling workers cannot take the same replacement room or last therapist.
 - [ ] Dashboard contains upcoming/history sections, actual payment/attempt records, verified paid and remaining figures.
-- [ ] Payment page shows base/extras/total/due/remaining, with disabled checkout and an unconfigured downpayment explanation.
+- [ ] Retained provider branch shows base/extras/total/due/remaining, disabled external checkout and an unconfigured real downpayment explanation. Default simulated checkout independently offers the current configured full/down/balance choices.
 - [ ] Forged payment POST, browser paid query flags and unsigned webhook JSON never create a successful payment.
 - [ ] Expired holds stop blocking availability even before the cleanup utility runs.
 - [ ] Verify desktop/mobile layouts, focus, native validation and server-rendered rescheduling with JavaScript disabled.
@@ -92,3 +98,15 @@ Use the actual local URL/port for your configured test instance. The `_test` dat
 ## Payment integration scenarios are pending
 
 Full provider success, actual downpayment and remaining balance, failed/cancelled/pending gateway outcomes, duplicate authentic webhook/checkout, late payment after expiry and provider-specific invalid signatures are all pending selection/implementation of the official sandbox adapter. See PAYMENT-CONFIGURATION.md for the full table. Do not present these as passed.
+
+## Provenance and extension checks
+
+- [ ] Apply 008 to a version-007 test schema containing pending fixture records; compare every original column and rerun the migration.
+- [ ] Fresh schema includes environment columns on provider attempts, receipts, events and reconciliation cases. Historical records become `legacy_unknown`, never inferred live or sandbox.
+- [ ] Sandbox/live references are independently unique; duplicates in one environment are rejected. Observations without an authenticated matching environment fail before writing.
+- [ ] Customer/admin labels and daily reports distinguish simulated checkout, provider sandbox, live and unknown historical receipts.
+- [ ] Exact fractional base/extra prices persist without changing existing whole-peso prices or capacity rules.
+- [ ] An administrator passphrase allowed by the server is accepted by the actual browser validation; customer/bcrypt limits remain 72 bytes.
+- [ ] Re-run service suites before seeding staff for the checkout HTTP suite. That HTTP suite requires explicitly enabled simulated checkout and published test shifts; use fictional staff only inside the separate `_test` database.
+
+The migration and extension suites are `tests/payment-migration.php`, `tests/extension.php` and `node tests/password-validation.js`. Migration testing requires a version-007 schema; the other service suites require an otherwise empty isolated database. See the current verification report for exact setup and execution order.

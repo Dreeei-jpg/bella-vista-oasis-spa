@@ -22,7 +22,7 @@ final class PaymentObservation
     // Authenticated server-to-provider API evidence, never browser-supplied JSON.
     public function __construct(public string $clientReference, public string $attemptReference,
         public string $transactionReference, public string $status,
-        public int $amountCentavos, public string $currency) {}
+        public int $amountCentavos, public string $currency, public ?string $environment = null) {}
 }
 interface PaymentProvider
 {

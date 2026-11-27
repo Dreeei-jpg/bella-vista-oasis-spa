@@ -4,6 +4,24 @@ require_once __DIR__.'/money.php';
 require_once __DIR__.'/../payments/Provider.php';
 
 function payment_config(): array { static $c=null; return $c ??= require __DIR__.'/../../config/payments.php'; }
+function payment_environment_label(?string $environment): string
+{
+    return match ($environment) {
+        'sandbox' => 'Provider sandbox · no live funds',
+        'live' => 'Live provider',
+        default => 'Historical · environment unknown',
+    };
+}
+
+/** Environment must be confirmed by the adapter's authenticated provider evidence. */
+function verified_observation_environment(PaymentObservation $observation): string
+{
+    if (!in_array($observation->environment, ['sandbox','live'], true)
+        || $observation->environment !== payment_config()['environment']) {
+        throw new PaymentUnavailable('Provider evidence has an unknown or mismatched environment.');
+    }
+    return $observation->environment;
+}
 function payment_provider(): ?PaymentProvider
 {
     static $loaded=false,$provider=null;
@@ -117,11 +135,12 @@ function safe_checkout_url(string $url): bool
     $parts=parse_url($url);
     return $parts && ($parts['scheme']??'')==='https' && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['fragment']) && (!isset($parts['port']) || $parts['port']===443) && in_array(strtolower($parts['host']??''),array_map('strtolower',payment_config()['checkout_hosts']),true);
 }
-function reconciliation_case(?array $attempt,string $provider,string $reference,?int $amount,?string $currency,string $reason): void
+function reconciliation_case(?array $attempt,string $provider,string $reference,?int $amount,?string $currency,string $reason,?string $environment=null): void
 {
-    $key=hash('sha256',$provider.'|'.$reference.'|'.($attempt['id']??'unknown').'|'.$reason);
-    $q=db()->prepare('INSERT INTO payment_reconciliation_cases (case_key,appointment_id,attempt_id,provider,transaction_reference,observed_amount_centavos,observed_currency,reason_code) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE case_key=VALUES(case_key)');
-    $q->execute([$key,$attempt['appointment_id']??null,$attempt['id']??null,$provider,$reference?:null,$amount,$currency,$reason]);
+    $environment ??= $attempt['environment'] ?? 'legacy_unknown';
+    $key=hash('sha256',$provider.'|'.$environment.'|'.$reference.'|'.($attempt['id']??'unknown').'|'.$reason);
+    $q=db()->prepare('INSERT INTO payment_reconciliation_cases (case_key,appointment_id,attempt_id,provider,transaction_reference,observed_amount_centavos,observed_currency,reason_code,environment) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE case_key=VALUES(case_key)');
+    $q->execute([$key,$attempt['appointment_id']??null,$attempt['id']??null,$provider,$reference?:null,$amount,$currency,$reason,$environment]);
 }
 function initiate_payment(int $userId,string $reference,string $choice,mixed $revision,string $key): array
 {
@@ -130,6 +149,14 @@ function initiate_payment(int $userId,string $reference,string $choice,mixed $re
     $p=db();$c=payment_config();$p->beginTransaction();
     try {
         lock_scheduling($p);expire_holds_locked();$a=owned_appointment($userId,$reference);
+        if ($a['booking_mode']==='demo') throw new BookingValidationException('This reservation uses test checkout.');
+        // An existing booking cannot cross from sandbox to live, or relabel unknown history.
+        $q=$p->prepare('SELECT COUNT(*) FROM payment_attempts WHERE appointment_id=? AND (provider<>? OR environment<>?)');
+        $q->execute([$a['id'],$c['provider'],$c['environment']]);
+        $otherAttempts=(int)$q->fetchColumn();
+        $q=$p->prepare('SELECT COUNT(*) FROM payments WHERE appointment_id=? AND (provider<>? OR environment<>?)');
+        $q->execute([$a['id'],$c['provider'],$c['environment']]);
+        if ($otherAttempts || (int)$q->fetchColumn()) throw new PaymentUnavailable('This booking has payment history in a different or unknown provider environment. Administrator review is required.');
         $q=$p->prepare('SELECT * FROM payment_attempts WHERE request_key=?');$q->execute([$key]);$attempt=$q->fetch();
         if ($attempt && (int)$attempt['appointment_id']!==(int)$a['id']) throw new BookingValidationException('This checkout form does not match the appointment.');
         if (!$attempt) {
@@ -140,7 +167,7 @@ function initiate_payment(int $userId,string $reference,string $choice,mixed $re
             if ($attempt && ((int)$attempt['amount_centavos']!==$plan['amount'] || $attempt['payment_type']!==$plan['type'])) throw new BookingValidationException('A checkout is already pending. Review or cancel it before changing the payment option.');
             if (!$attempt) {
                 $public=bin2hex(random_bytes(16));$expiry=$a['status']==='awaiting_payment'?$a['hold_expires_at']:utc_time(checkout_hold_end(local_time($a['starts_at'])));
-                $q=$p->prepare('INSERT INTO payment_attempts (appointment_id,public_id,request_key,provider,payment_type,amount_centavos,expires_at,terms_accepted_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP())');$q->execute([$a['id'],$public,$key,$c['provider'],$plan['type'],$plan['amount'],$expiry]);
+                $q=$p->prepare('INSERT INTO payment_attempts (appointment_id,public_id,request_key,provider,payment_type,amount_centavos,expires_at,terms_accepted_at,environment) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP(),?)');$q->execute([$a['id'],$public,$key,$c['provider'],$plan['type'],$plan['amount'],$expiry,$c['environment']]);
                 $attempt=payment_attempt_owned($userId,$public);
             }
         }
@@ -173,27 +200,28 @@ function initiate_payment(int $userId,string $reference,string $choice,mixed $re
 /** Internal service: observations must come from PaymentProvider::fetchPayment, never request JSON. */
 function apply_payment_observation(PaymentObservation $o,string $provider,?WebhookEnvelope $event=null,?string $payloadHash=null): void
 {
+    $environment=verified_observation_environment($o);
     if (!in_array($o->status,['pending','paid','failed','cancelled','expired'],true) || $o->amountCentavos<0 || $o->amountCentavos>9999999999 || !preg_match('/^[A-Z]{3}$/D',$o->currency) || strlen($o->transactionReference)>150 || strlen($o->attemptReference)>150) throw new RuntimeException('Invalid provider observation.');
     $p=db();$p->beginTransaction();
     try {
         lock_scheduling($p);
         if ($event) {
-            $q=$p->prepare('SELECT * FROM payment_webhook_events WHERE provider=? AND provider_event_id=?');$q->execute([$provider,$event->eventId]);$old=$q->fetch();
+            $q=$p->prepare('SELECT * FROM payment_webhook_events WHERE provider=? AND environment=? AND provider_event_id=?');$q->execute([$provider,$environment,$event->eventId]);$old=$q->fetch();
             if ($old) {
                 if (!hash_equals($old['payload_sha256'],$payloadHash??'')) {
-                    reconciliation_case(null,$provider,$o->transactionReference,$o->amountCentavos,$o->currency,'event_payload_conflict');
+                    reconciliation_case(null,$provider,$o->transactionReference,$o->amountCentavos,$o->currency,'event_payload_conflict',$environment);
                 }
                 $p->commit();return;
             }
         }
-        $q=$p->prepare('SELECT * FROM payment_attempts WHERE provider=? AND public_id=?');$q->execute([$provider,$o->clientReference]);$attempt=$q->fetch();$review=false;
+        $q=$p->prepare('SELECT * FROM payment_attempts WHERE provider=? AND environment=? AND public_id=?');$q->execute([$provider,$environment,$o->clientReference]);$attempt=$q->fetch();$review=false;
         if (!$attempt || ($attempt['provider_attempt_reference'] && $attempt['provider_attempt_reference']!==$o->attemptReference)) {
-            reconciliation_case($attempt?:null,$provider,$o->transactionReference,$o->amountCentavos,$o->currency,'unknown_or_mismatched_attempt');$review=true;
+            reconciliation_case($attempt?:null,$provider,$o->transactionReference,$o->amountCentavos,$o->currency,'unknown_or_mismatched_attempt',$environment);$review=true;
             if($attempt){$q=$p->prepare("UPDATE payment_attempts SET status='requires_review' WHERE id=?");$q->execute([$attempt['id']]);}
         } elseif ($o->status==='paid') {
             if ($o->amountCentavos<1 || $o->transactionReference==='') throw new RuntimeException('Provider transaction evidence is incomplete.');
             $q=$p->prepare("UPDATE payment_reconciliation_cases SET status='resolved' WHERE attempt_id=? AND reason_code='initiation_uncertain'");$q->execute([$attempt['id']]);
-            $q=$p->prepare('SELECT * FROM payments WHERE provider=? AND provider_reference=?');$q->execute([$provider,$o->transactionReference]);$existing=$q->fetch();
+            $q=$p->prepare('SELECT * FROM payments WHERE provider=? AND environment=? AND provider_reference=?');$q->execute([$provider,$environment,$o->transactionReference]);$existing=$q->fetch();
             if ($existing) {
                 $review=$existing['allocation_status']==='review';
                 if ((int)$existing['attempt_id']!==(int)$attempt['id'] || decimal_centavos($existing['amount'])!==$o->amountCentavos || $existing['currency']!==$o->currency) {
@@ -221,8 +249,8 @@ function apply_payment_observation(PaymentObservation $o,string $provider,?Webho
                     }
                 }
                 $review=$reason!==null;
-                $q=$p->prepare("INSERT INTO payments (appointment_id,attempt_id,provider,provider_reference,idempotency_key,amount,currency,payment_type,status,verified_at,allocation_status) VALUES (?,?,?,?,?,?,?,?,'verified',UTC_TIMESTAMP(),?)");
-                $q->execute([$a['id'],$attempt['id'],$provider,$o->transactionReference,hash('sha256',$provider.'|'.$o->transactionReference),decimal_amount($o->amountCentavos),$o->currency,$attempt['payment_type'],$review?'review':'allocated']);
+                $q=$p->prepare("INSERT INTO payments (appointment_id,attempt_id,provider,provider_reference,idempotency_key,amount,currency,payment_type,status,verified_at,allocation_status,environment) VALUES (?,?,?,?,?,?,?,?,'verified',UTC_TIMESTAMP(),?,?)");
+                $q->execute([$a['id'],$attempt['id'],$provider,$o->transactionReference,hash('sha256',$provider.'|'.$environment.'|'.$o->transactionReference),decimal_amount($o->amountCentavos),$o->currency,$attempt['payment_type'],$review?'review':'allocated',$environment]);
                 if ($review) {
                     reconciliation_case($attempt,$provider,$o->transactionReference,$o->amountCentavos,$o->currency,$reason);
                     $q=$p->prepare("UPDATE appointments SET status='expired',hold_expires_at=UTC_TIMESTAMP(),revision=revision+1 WHERE id=? AND booking_mode='online' AND status='awaiting_payment'");$q->execute([$a['id']]);
@@ -237,7 +265,7 @@ function apply_payment_observation(PaymentObservation $o,string $provider,?Webho
         }
         if ($attempt) refresh_payment_status((int)$attempt['appointment_id']);
         if ($event) {
-            $q=$p->prepare('INSERT INTO payment_webhook_events (provider,provider_event_id,attempt_id,payload_sha256,signature_verified_at,status) VALUES (?,?,?,?,UTC_TIMESTAMP(),?)');$q->execute([$provider,$event->eventId,$attempt['id']??null,$payloadHash,$review?'requires_review':'processed']);
+            $q=$p->prepare('INSERT INTO payment_webhook_events (provider,provider_event_id,attempt_id,payload_sha256,signature_verified_at,status,environment) VALUES (?,?,?,?,UTC_TIMESTAMP(),?,?)');$q->execute([$provider,$event->eventId,$attempt['id']??null,$payloadHash,$review?'requires_review':'processed',$environment]);
         }
         $p->commit();
     } catch(Throwable $e) { if($p->inTransaction())$p->rollBack();throw $e; }
@@ -254,7 +282,7 @@ function receive_payment_webhook(string $body,array $headers): void
 function reconcile_payment_attempt(array $attempt): void
 {
     if (!payment_verification_ready()) throw new PaymentUnavailable('Provider reconciliation is unavailable until configured.');
-    if ($attempt['provider']!==payment_config()['provider'] || !$attempt['provider_attempt_reference']) throw new PaymentUnavailable('This attempt needs provider-specific reference recovery.');
+    if ($attempt['provider']!==payment_config()['provider'] || ($attempt['environment']??'legacy_unknown')!==payment_config()['environment'] || !$attempt['provider_attempt_reference']) throw new PaymentUnavailable('This attempt needs its original provider environment and reference recovery.');
     $o=payment_provider()->fetchPayment($attempt['provider_attempt_reference']);
     if ($o->clientReference!==$attempt['public_id'] || $o->attemptReference!==$attempt['provider_attempt_reference']) throw new RuntimeException('Provider receipt identity mismatch.');
     apply_payment_observation($o,$attempt['provider']);

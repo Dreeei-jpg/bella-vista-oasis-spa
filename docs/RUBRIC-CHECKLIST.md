@@ -1,4 +1,14 @@
-# Final 100-point rubric coverage checklist
+# Rubric coverage and current feature status
+
+The weights below come from the repository's earlier rubric, not a newly supplied feature-gap report or an awarded grade. A separate report was not available. Use [FEATURE-VERIFICATION.md](FEATURE-VERIFICATION.md) for the current code inventory and [VERIFICATION-2026-11-17.md](VERIFICATION-2026-11-17.md) for tests actually run in this delivery.
+
+The current system supports bookings, pricing, availability, cleaning, staffing, customer and administrator access, and simulated checkout. The authentication checklist records isolated tests for both recovery methods and the pending hosted inbox check. Email verification, booking notifications, financial amendments, controlled staff health review and operational retention remain future requirements. [Authentication checklist](AUTH-VALIDATION.md)
+
+No visible customer-facing “prototype” wording is present. The current disclosure is **Test checkout — No actual funds will be transferred.** Simulated transactions remain separate; provider records now retain sandbox/live/unknown historical provenance. Screenshots referenced in historical reports are not bundled verification artifacts in this checkout.
+
+## Archived Phase 5 checklist
+
+The checked items and test totals below describe the previous delivery. They are not fresh test results or proof of external gateway integration.
 
 This maps the completed prototype to the supplied rubric. Points are the rubric's maximum weights, not an instructor-awarded grade.
 
@@ -8,7 +18,7 @@ This maps the completed prototype to the supplied rubric. Points are the rubric'
 | UI/UX Design & Branding | 25 | Quiet Atlas logo/palette/type/assets retained; editorial customer forms; responsive labelled checkout/admin controls; clear simulated-money notices; functional role-aware navigation |
 | Database & Backend Integration | 20 | Same MySQL data across customer/admin; safe migration; PDO/foreign keys/indexes; real availability; separate flagged demo ledger; persistence, ownership and concurrent-operation tests |
 | Documentation & Presentation | 20 | About/history/terms retained and updated where required; README/architecture; actual test results; defense walkthrough; explicit simulation and limitations |
-| **Rubric coverage** | **100** | All supplied categories have implemented, documented demonstration evidence |
+| **Category weights** | **100** | Maximum weights only; current gaps and verification limits are listed above |
 
 ## System Functionality & Business Logic — 35-point category
 
@@ -32,7 +42,7 @@ Evidence: `tests/phase5.php`, `tests/phase5-http.php`, retained scheduling/manag
 - [x] Existing marketing/story/treatment layouts remain; admin views extend the same components and palette.
 - [x] Customer summary displays name, treatment, guests, room, date, start/end, duration, price and payment selection.
 - [x] Checkout displays total, full/down choice, amount due, remaining balance, labelled simulated method and completion action.
-- [x] Obvious **DEMO PAYMENT ONLY — No actual money will be transferred** notice; no card/PIN/CVV/wallet-password inputs.
+- [x] Explicit no-funds notice; current copy is **Test checkout — No actual funds will be transferred.** No card/PIN/CVV/wallet-password inputs.
 - [x] Labelled form controls, native validation, skip link, meaningful status messages and protected POST actions.
 - [x] 390×844 checkout/admin/calendar checks have no document-level horizontal overflow; wide tables scroll inside containers.
 - [x] Customer and admin navigation lead to implemented routes, with policy/availability constraints explained.

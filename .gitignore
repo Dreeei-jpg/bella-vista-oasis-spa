@@ -41,6 +41,9 @@ Thumbs.db
 !/database/migrations/005_demo_admin.sql
 !/database/migrations/006_therapist_preferences.sql
 !/database/migrations/007_admin_account_security.sql
+!/database/migrations/008_payment_provenance.sql
+!/database/migrations/009_password_recovery.sql
+!/database/migrations/010_recovery_email.sql
 !/database/seeds/required_rooms.sql
 *.7z
 *.rar

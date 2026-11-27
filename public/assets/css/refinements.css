@@ -89,6 +89,9 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--forest); }
 .service-option > input:checked + .service-option-content, .state-confirmed, .state-completed,
 .appointment-actions a:hover { background: var(--elevated); }
 .notice.error, .state-cancelled, .state-expired, .calendar-blocked, .calendar-inactive { background: var(--error-surface); border-color: var(--error-ink); color: var(--error-ink); }
+.auth-panel .field-error { display: block; color: var(--error-ink); margin-block: .35rem; }
+.auth-panel [aria-invalid="true"] { border-color: var(--error-ink); }
+.auth-panel .notice a { color: inherit; text-decoration: underline; }
 .state-awaiting_payment, .state-pending, .payment-badge, .calendar-pending { color: var(--accent-ink); }
 .time-slot > span { border-color: var(--field-line); }
 .time-slot.unavailable, .calendar-closed { color: var(--muted); }

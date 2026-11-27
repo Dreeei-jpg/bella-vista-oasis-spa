@@ -49,6 +49,8 @@ try {
         $form=$client->call('/auth/register.php');
         $response=$client->call('/auth/register.php',['csrf'=>hidden($form,'csrf'),'full_name'=>'Disposable HTTP QA '.$index,'email'=>$prefix.'-'.$index.'@example.test','password'=>$password,'password_confirmation'=>$password,'terms'=>'1']);
         verify($response['status']===303,'Test customer registration '.$index);
+        $login=$client->call('/auth/login.php');
+        verify($client->call('/auth/login.php',['csrf'=>hidden($login,'csrf'),'email'=>$prefix.'-'.$index.'@example.test','password'=>$password])['status']===303,'Test customer signs in '.$index);
         $query=db()->prepare('SELECT id FROM users WHERE email=?'); $query->execute([$prefix.'-'.$index.'@example.test']); $users[]=(int)$query->fetchColumn();
     }
     $query=db()->prepare("UPDATE users SET role='admin' WHERE id=?"); $query->execute([$users[0]]);

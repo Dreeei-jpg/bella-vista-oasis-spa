@@ -14,7 +14,7 @@
   const grid = document.querySelector('#time-slots');
   const status = document.querySelector('#slot-status');
   const submit = document.querySelector('#confirm-booking');
-  const currency = new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP',maximumFractionDigits:0});
+  const currency = new Intl.NumberFormat('en-PH', {style:'currency',currency:'PHP',minimumFractionDigits:0,maximumFractionDigits:2});
   let controller;
   let sequence = 0;
   let slots = [];

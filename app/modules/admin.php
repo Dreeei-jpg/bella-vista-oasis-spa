@@ -27,6 +27,12 @@ function admin_daily(string $date):array {
         AND status='verified' AND payment_type<>'refund'");
     $q->execute([$from,$to]);
     $r['verified_receipts']=decimal_centavos((string)$q->fetchColumn());
+    $q=db()->prepare("SELECT environment,COALESCE(SUM(amount),0) AS amount FROM payments
+        WHERE verified_at>=? AND verified_at<? AND currency='PHP' AND allocation_status='allocated'
+        AND status='verified' AND payment_type<>'refund' GROUP BY environment");
+    $q->execute([$from,$to]);
+    $r['provider_receipts']=['sandbox'=>0,'live'=>0,'legacy_unknown'=>0];
+    foreach ($q->fetchAll() as $receipt) $r['provider_receipts'][$receipt['environment']]=decimal_centavos($receipt['amount']);
     $q=db()->prepare("SELECT COALESCE(SUM(GREATEST(0,ROUND(a.total_amount*100)-COALESCE(d.paid,0))),0) FROM appointments a LEFT JOIN (SELECT appointment_id,SUM(amount_centavos) paid FROM demo_payments WHERE is_demo=1 AND status='completed' GROUP BY appointment_id)d ON d.appointment_id=a.id WHERE a.booking_mode='demo' AND a.status IN ('confirmed','ongoing','completed') AND a.starts_at>=? AND a.starts_at<?");$q->execute([$from,$to]);$r['demo_outstanding']=(int)$q->fetchColumn();
     $q=db()->prepare("SELECT COUNT(DISTINCT t.id) FROM therapists t JOIN therapist_schedules s ON s.therapist_id=t.id WHERE t.is_active=1 AND s.schedule_type='available' AND s.starts_at<? AND s.ends_at>?");$q->execute([$to,$from]);$r['scheduled_therapists']=(int)$q->fetchColumn();return $r;
 }

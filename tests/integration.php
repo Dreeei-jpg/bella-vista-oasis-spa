@@ -59,11 +59,19 @@ try {
     check(str_contains(strtolower($form['headers']),'cache-control: no-store'), 'Authentication pages prevent caching');
     $invalid=request('/auth/register.php',['csrf'=>token($form),'full_name'=>'A','email'=>'not-email','password'=>'short','password_confirmation'=>'different','phone'=>'bad-phone']);
     foreach (['full name','valid email','phone number','password between','do not match','accept the terms'] as $message) check(str_contains($invalid['body'],$message), 'Server validates '.$message);
+    foreach (['full_name','email','phone','password','password_confirmation','terms'] as $field) {
+        check(str_contains($invalid['body'],'href="#'.$field.'"') && str_contains($invalid['body'],'id="'.$field.'-error"') && preg_match('/aria-describedby="[^"]*'.preg_quote($field,'/').'-error"/',$invalid['body']), 'Field error is linked and described for '.$field);
+    }
+    check(str_contains($invalid['body'],'value="not-email"') && str_contains($invalid['body'],'value="bad-phone"') && !str_contains($invalid['body'],'value="short"') && !str_contains($invalid['body'],'value="different"'),'Validation retains safe fields and does not echo either password');
     $form=request('/auth/register.php');
     $data=['csrf'=>token($form),'full_name'=>'QA <script>alert(1)</script>','email'=>strtoupper($email),'phone'=>'+63 912 345 6789','password'=>$password,'password_confirmation'=>$password,'terms'=>'1','role'=>'admin'];
     $registered=request('/auth/register.php',$data);
-    check($registered['status']===303 && str_contains($registered['headers'],'/booking.php'),'Registration resumes the previously requested booking');
-    check(str_contains(strtolower($registered['headers']),'httponly') && str_contains(strtolower($registered['headers']),'samesite=lax'),'Session cookie is HttpOnly and SameSite');
+    check($registered['status']===303 && str_contains($registered['headers'],'/auth/login.php'),'Registration redirects to sign in');
+    check(request('/customer/dashboard.php')['status']===303,'Registration does not authenticate');
+    $loginForm=request('/auth/login.php');
+    $firstLogin=request('/auth/login.php',['csrf'=>token($loginForm),'email'=>$email,'password'=>$password]);
+    check(str_contains($firstLogin['headers'],'/booking.php'),'Sign in resumes the previously requested booking');
+    check(str_contains(strtolower($firstLogin['headers']),'httponly') && str_contains(strtolower($firstLogin['headers']),'samesite=lax'),'Session cookie is HttpOnly and SameSite');
     $query=db()->prepare('SELECT * FROM users WHERE email=?'); $query->execute([$email]); $user=$query->fetch();
     check((bool)$user,'Registration persisted in MySQL');
     check($user['role']==='customer','Client cannot self-assign admin role');
